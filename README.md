@@ -99,6 +99,19 @@ patterns, in [`docs/trust-model.md`](docs/trust-model.md).
 
 Severity and mitigations in the [risk table](docs/trust-model.md#risk-summary).
 
+## How World has changed
+
+| When | Change | For a builder |
+|---|---|---|
+| 2026-07-01 | Launch. Quotes only through DFlow's API, which needs a key | Scripts could mint (`split`) and redeem (`merge`) sets, but not get quotes |
+| By 2026-09-11 | World's web app ships; its quote server answers anyone | Scripts could quote, trade, mint and redeem |
+| October 2026 | The quote server answers only World's web app (Cloudflare Turnstile) | No quotes or one-sided trades from scripts; the market catalog stays open |
+| 2026-11-26 | `prediCt` upgrade: `split` only for World's market makers | Only the makers can mint YES + NO; `merge` stays open on markets that hold their own vault |
+| December 2026 (first seen) | 38% of markets share one CASH vault through a [Group](docs/reference.md#group-account) | `merge` fails on those markets |
+
+Trading in World's app works as before. Reading state, and holding or moving tokens, stay
+open to everyone.
+
 ## On-chain vs backend: what each surface can do
 
 A World action is usually not one call — it spans two surfaces. The **on-chain programs**
