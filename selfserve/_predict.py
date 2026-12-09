@@ -1,7 +1,8 @@
-"""Build prediCt split/merge instructions for a self-serve (user-signed) call.
+"""Build a prediCt merge instruction for a self-serve (user-signed) call.
 
-Roster verified on-chain (grab_split.py) and proven callable by an arbitrary
-wallet via simulateTransaction. Account order:
+Roster verified on-chain and proven callable by an arbitrary wallet via simulateTransaction
+(2026-12-09, on markets that hold their own CASH vault). split takes the same 11 accounts plus
+a twelfth since the 2026-11-26 upgrade, and refuses ordinary wallets. Account order:
   0 user (signer) | 1 market | 2 CASH mint | 3 YES mint | 4 NO mint
   5 user CASH ATA | 6 vault | 7 user YES ATA | 8 user NO ATA | 9,10 Token-2022
 """
@@ -53,14 +54,6 @@ def _roster(user, mkt, cash_ata, yes_ata, no_ata):
 
 def _amount_raw(amount_cash: float) -> int:
     return int(round(amount_cash * 10 ** CASH_DECIMALS))
-
-
-def split_ix(user: Pubkey, mkt: dict, amount_cash: float) -> Instruction:
-    cash_ata = ata(user, Pubkey.from_string(mkt["cash_mint"]))
-    yes_ata = ata(user, Pubkey.from_string(mkt["yes_mint"]))
-    no_ata = ata(user, Pubkey.from_string(mkt["no_mint"]))
-    data = disc("split") + struct.pack("<Q", _amount_raw(amount_cash))
-    return Instruction(PREDICT, data, _roster(user, mkt, cash_ata, yes_ata, no_ata))
 
 
 def merge_ix(user: Pubkey, mkt: dict, amount_cash: float) -> Instruction:

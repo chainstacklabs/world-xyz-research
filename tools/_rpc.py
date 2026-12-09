@@ -44,7 +44,7 @@ def rpc(method: str, params: list, tries: int = 5):
 
 
 def account(pubkey: str, encoding: str = "jsonParsed"):
-    return rpc("getAccountInfo", [pubkey, {"encoding": encoding, "maxSupportedTransactionVersion": 0}])["value"]
+    return rpc("getAccountInfo", [pubkey, {"encoding": encoding}])["value"]
 
 
 def signatures(pubkey: str, limit: int = 1000, before: str | None = None):
@@ -55,4 +55,4 @@ def signatures(pubkey: str, limit: int = 1000, before: str | None = None):
 
 
 def transaction(sig: str):
-    return rpc("getTransaction", [sig, {"maxSupportedTransactionVersion": 0, "encoding": "jsonParsed"}])
+    return rpc("getTransaction", [sig, {"maxSupportedTransactionVersion": 1, "encoding": "jsonParsed"}])

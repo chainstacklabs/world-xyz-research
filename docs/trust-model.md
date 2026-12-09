@@ -94,19 +94,25 @@ World key without Chainlink verification.*
 
 ## 2. Every program in the path is upgradeable
 
-None of the four programs is immutable:
+None of the programs is immutable:
 
 | Program | Upgrade authority | Controlled by |
 |---|---|---|
 | prediCt (market logic, split/merge/settle) | `6YrRV52…Kj7b` | World |
 | JanusFI (market maker) | `6YrRV52…Kj7b` | **World (same key)** |
 | BisonFI (market maker) | `6dDjBZ…YipS` | independent third party |
+| Tri3NG (market maker) | `thxNtk…xY4B` | its own key |
 | DFlow (router) | `9uo2iJ…wgsh` | DFlow (third-party infra) |
 
 The market logic and the primary market maker share one upgrade key — World can change the
 split/merge/settlement rules **and** the maker's pricing at once. A trader has no on-chain
 guarantee the curve or payout is stable across upgrades. BisonFI being independently
 controlled means at least one maker is not World; DFlow routing is external.
+
+The 2026-11-26 prediCt upgrade is an example of what an upgrade can change: it limited
+`split`, the instruction that mints outcome tokens, to the market makers. Before it, any
+wallet could mint a complete set at a 1.0 basis without a maker
+([details](reference.md#who-can-split-and-merge)).
 
 ## 3. Outcome tokens are seizable — that is the settlement mechanism
 

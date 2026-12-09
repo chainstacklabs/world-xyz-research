@@ -19,6 +19,7 @@ KNOWN = {
     "DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH": "DFlow",
     "JanusXpm3gsW3c9ErNoUgHppL8dGLvZKB7uekkJEYFP": "JanusFI",
     "2DNbzPochEcyCcWMbL4d9S3u9QqQEj5bbe6cSZFvKsbh": "BisonFI",
+    "Tri3NG4HkZ6DddYPKoX2ehgkqFtDuej9Aspw5BmvSo4": "Tri3NG",
     PREDICT: "prediCt",
     "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "Token2022",
 }

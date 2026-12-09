@@ -1,8 +1,9 @@
-"""Read a live prediCt Market account and hand back the accounts split/merge need.
+"""Read a live prediCt Market account and hand back the accounts merge needs.
 
 Market layout (decoded in docs/reference.md): 320 bytes, offsets
   40 CASH mint | 72 YES mint | 104 NO mint | 136 vault.
-No maker/pool field exists — which is why split isn't maker-gated.
+The vault is owned by the Market itself, or by a Group shared by several markets
+(token-account bytes 32-64); merge works only on the first kind.
 """
 import base64
 import hashlib
@@ -30,8 +31,10 @@ def read_market(market: str) -> dict:
     buf = base64.b64decode(v["data"][0])
     if len(buf) < 168:
         raise SystemExit(f"market {market} unexpected size {len(buf)}")
+    vault = rpc("getAccountInfo", [_pk(buf, 136), {"encoding": "base64"}])["value"]
+    vault_owner = _pk(base64.b64decode(vault["data"][0]), 32) if vault else None
     return {"market": market, "cash_mint": _pk(buf, 40), "yes_mint": _pk(buf, 72),
-            "no_mint": _pk(buf, 104), "vault": _pk(buf, 136)}
+            "no_mint": _pk(buf, 104), "vault": _pk(buf, 136), "vault_owner": vault_owner}
 
 
 def find_open_market(scan: int = 200) -> str:

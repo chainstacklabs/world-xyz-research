@@ -9,7 +9,8 @@ DFlow router. Plain-language overview in the [README](../README.md); trust analy
 World publishes no on-chain IDL for `prediCt` or its market makers (the IDL PDA
 `ER1es1Xz…WkTZ` is empty). Everything below is decoded from live transactions, program
 logs, and Anchor discriminators verified against `sha256("global:<name>")[:8]`. Each
-section carries its reproduce command. Verified: 2026-07-09/10 (mainnet).
+section carries its reproduce command. Verified: 2026-07-09/10 (mainnet); the 2026-11-26
+`prediCt` upgrade, who can split and merge, and the off-chain surfaces re-verified 2026-12-09.
 
 ## Contract inventory
 
@@ -20,17 +21,19 @@ section carries its reproduce command. Verified: 2026-07-09/10 (mainnet).
 | **prediCt** | `prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM` | Market program: mint/burn outcome-token complete sets (`split`/`merge`), resolve (`determine_outcome`), pay (`redeem_outcome_for_user`), close (`close_market`). Anchor, IDL withheld, emits Anchor events. | upgrade `6YrR…Kj7b` (World); operated by key `DDucv2De…` |
 | **JanusFI** | `JanusXpm3gsW3c9ErNoUgHppL8dGLvZKB7uekkJEYFP` | Market maker AMM. CPIs `prediCt.split/merge` to fill trades. No IDL. | upgrade `6YrR…Kj7b` — same key as prediCt → World's own MM |
 | **BisonFI** | `2DNbzPochEcyCcWMbL4d9S3u9QqQEj5bbe6cSZFvKsbh` | Market maker AMM. Also CPIs `prediCt.split/merge`. No IDL. | upgrade `6dDj…YipS` — independent third party |
+| **Tri3NG** | `Tri3NG4HkZ6DddYPKoX2ehgkqFtDuej9Aspw5BmvSo4` | Market-maker program; DFlow routes to it like JanusFI and BisonFI. CPIs `prediCt.split/merge`. No IDL. | upgrade `thxN…xY4B` — its own key |
 | **BiSoNH** | `BiSoNHVpsVZW2F7rx2eQ59yQwKxzU5NvBcmKshCSUypi` | Second Bison program (same team, upgrade `6dDj…YipS`). Spot-swap venue on the pay-in ramp: executes SOL→USDC→CASH conversion legs inside DFlow routes ahead of the prediction leg. Legacy SPL Token; never CPIs prediCt. Details in [Peripheral liquidity](#peripheral-liquidity-not-world--the-cashusdcsol-onoff-ramp). | `6dDj…YipS` |
 | **CASH mint** | `CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH` | Collateral. Token-2022, Bridge-issued stablecoin. Not a program. | Bridge authorities (see [trust-model.md](trust-model.md)) |
 
-Only JanusFI and BisonFI (`2DNbz`) call `prediCt` to mint outcome tokens — the
-outcome-token maker set is those two.
+Only JanusFI, BisonFI (`2DNbz`) and Tri3NG call `prediCt` to mint outcome tokens. Since the
+2026-11-26 upgrade `split` refuses ordinary wallets (see
+[Who can split and merge](#who-can-split-and-merge)).
 
 ### Routing (external infrastructure)
 
 | Contract | Address | Role |
 |---|---|---|
-| **DFlow orchestrator** | `DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH` | RFQ router / entrypoint (`swap`, `swap_with_destination`). Anchor IDL published. Routes prediction orders to Janus/Bison and CASH-ramp orders to general DEXs. Third-party (upgrade `9uo2…wgsh`). |
+| **DFlow orchestrator** | `DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH` | RFQ router / entrypoint (`swap`, `swap_with_destination`). Anchor IDL published. Routes prediction orders to Janus/Bison/Tri3NG and CASH-ramp orders to general DEXs. Third-party (upgrade `9uo2…wgsh`). |
 
 ### Peripheral liquidity (not World — the CASH↔USDC/SOL on/off-ramp)
 
@@ -52,11 +55,11 @@ can pay in SOL and never hold CASH.
 user (Phantom)
   │  swap | swap_with_destination
   ▼
-DFlow  DF1ow…  ──┬─ prediction leg ─→ JanusFI / BisonFI ──→ prediCt.split|merge
-                 │                                            │  (mint/burn YES+NO set vs CASH)
-                 │                                            ├─→ Token2022 (mint/transfer/burn)
-                 │                                            ├─→ System (alloc)
-                 │                                            └─→ prediCt (event-CPI, emit)
+DFlow  DF1ow…  ──┬─ prediction leg ─→ JanusFI / BisonFI / Tri3NG ──→ prediCt.split|merge
+                 │                                                     │  (mint/burn YES+NO set vs CASH)
+                 │                                                     ├─→ Token2022 (mint/transfer/burn)
+                 │                                                     ├─→ System (alloc)
+                 │                                                     └─→ prediCt (event-CPI, emit)
                  └─ CASH ramp leg ─→ BiSoNH / ALPHAQ / Jupiter / Raydium / Orca / Meteora / PumpSwap / pump.fun / Manifest
 
 operator key  DDucv2De…  ──→ prediCt.{initialize_market, determine_outcome,
@@ -64,7 +67,7 @@ operator key  DDucv2De…  ──→ prediCt.{initialize_market, determine_outco
 ```
 
 CPI edges: `AToken→Token2022`, `prediCt→Token2022` (112), `prediCt→prediCt`
-(28, event-CPI), `JanusFI→prediCt` (6), `BisonFI→prediCt` (8), `DFlow→{JanusFI,BisonFI,
+(28, event-CPI), `JanusFI→prediCt` (6), `BisonFI→prediCt` (8), `Tri3NG→prediCt` (since November 2026), `DFlow→{JanusFI,BisonFI,
 Meteora,PumpSwap,Raydium,Orca,…}`, `DFlow→DFlow` (138, internal). The Chainlink Data
 Streams verifier: 0 edges anywhere. Reproduce: `uv run python tools/map_relations.py`.
 
@@ -79,17 +82,21 @@ Reproduce: `uv run tools/map_predict.py 60`.
 > them (`CreateUserSettingsIdempotent`, `UpdateUserSettingsV2`); both discriminators match
 > `sha256("global:<name>")[:8]`. prediCt has been **upgraded** since the original survey
 > (ProgramData slot 429,950,041 → 436,239,452), which is where they came from.
+>
+> **Upgraded again 2026-11-26** (ProgramData slot 474,014,577). `split` now takes a twelfth
+> account and refuses ordinary wallets; see [Who can split and merge](#who-can-split-and-merge).
+> No new instruction names appear in recent operator or maker transactions.
 
 | Instruction | Anchor discriminator | Accts | Role |
 |---|---|---|---|
 | `initialize_market` | `2323bdc19b30aacb` | 11 | Create a market: new 320-byte Market PDA + YES/NO Token-2022 mints (supply 0) + CASH vault |
-| `split` | `7cbd1b2bd8289342` | 11 | Mint an equal YES+NO complete set, moving CASH into the market vault |
+| `split` | `7cbd1b2bd8289342` | 12 | Mint an equal YES+NO complete set, moving CASH into the market vault. Market makers only since 2026-11-26 |
 | `merge` | `948dec2fae7e456f` | 11 | Burn a YES+NO set back into CASH |
 | `determine_outcome` | `1871166631956d52` | 4 | Resolve — write the winning side (u16 0–10000). No oracle account (see below) |
-| `redeem_outcome_for_user` | `0011a762e91c6b34` | — | Payout — operator redeems a winner's tokens for CASH on their behalf |
-| `burn_worthless_outcome` | `b080ce016e205a2d` | — | Post-resolution: burn losing-side tokens (no CASH out) |
+| `redeem_outcome_for_user` | `0011a762e91c6b34` | 16 | Payout — operator redeems a winner's tokens for CASH on their behalf |
+| `burn_worthless_outcome` | `b080ce016e205a2d` | 7 | Post-resolution: burn losing-side tokens (no CASH out) |
 | `close_market` | `589af8ba300e7bf4` | 11 | Post-settlement: burn/close outcome mints + vault + Market, reclaim rent |
-| `close_empty_outcome_account` | `78b0898a12824073` | — | Close a drained outcome token account |
+| `close_empty_outcome_account` | `78b0898a12824073` | 4 | Close a drained outcome token account |
 | `update_metadata` | `aab62bef614ee1ba` | 4 | Update an outcome mint's Token-2022 metadata |
 | `create_user_settings` | `aad9c4bd2a7fe4c9` | 4 | Per-user settings PDA |
 | `update_user_settings` | `3a2689e8ec5dafea` | 3 | " |
@@ -137,8 +144,8 @@ in the market maker's quote (see [Worked trade decode](#worked-trade-decode-pric
 
 1. **`initialize_market`** — operator creates Market PDA + YES/NO mints + CASH vault.
 2. **`split` / `merge`** — complete sets are minted/burned as users trade; users hold one
-   leg as a Token-2022 balance in their own wallet. In practice the maker CPIs these, but
-   they are permissionless (see [below](#splitmerge-are-permissionless)).
+   leg as a Token-2022 balance in their own wallet. Only the market makers can `split` since
+   2026-11-26; any holder can `merge` on most markets (see [below](#who-can-split-and-merge)).
 3. **`determine_outcome`** — operator writes the winning side (no on-chain oracle).
 4. **`close_market`** — operator burns the losing side, closes mints + vault + Market,
    reclaims rent; winners' tokens redeem 1:1 for CASH via `redeem_outcome_for_user`.
@@ -151,23 +158,25 @@ metadata uri 404s once closed too).
 
 ## Account rosters
 
-### `split` (disc `7cbd…9342`, 11 accounts) — complete-set mint
+### `split` (disc `7cbd…9342`, 12 accounts) — complete-set mint
 
 | # | Role (inferred) |
 |---|---|
-| 0 | JanusFI market/pool state account (owner = JanusFI program, ~400 B) |
+| 0 | **signer** and CASH payer: the calling maker's account (a JanusFI or BisonFI pool state, or a system account for Tri3NG) |
 | 1 | **Market** state account (owner = prediCt, 320 B) |
 | 2 | CASH mint |
 | 3 | YES outcome mint (Token-2022) |
 | 4 | NO outcome mint (Token-2022) |
-| 5 | CASH token account owned by the JanusFI pool |
-| 6 | CASH vault owned by the Market PDA (collateral) |
+| 5 | CASH token account owned by account 0 |
+| 6 | CASH vault (collateral), owned by the Market or by its [Group](#group-account) |
 | 7 | YES token account (recipient) |
-| 8 | NO token account owned by the JanusFI pool |
+| 8 | NO token account owned by account 0 |
 | 9,10 | Token-2022 program |
+| 11 | `8xeaWCsJYxRoudEZGJWURdfrtFhLYZz9b4iHJnW5tb3d`, read-only, the same on every `split` since the 2026-11-26 upgrade: a system account with no data; role open |
 
 After a `split` the YES and NO mints carry equal supply — the defining property of
-complete-set minting. `merge` is the mirror image (11 accounts, same roster) and burns the
+complete-set minting. `merge` is the mirror image (11 accounts: the same roster without the
+twelfth account) and burns the
 pair back to CASH — post-merge supplies stay near-equal, drifting only by the amount held
 one-sided by traders.
 
@@ -245,7 +254,8 @@ signed by the operator key and parse the data per the format above.
 | Market state (320 B) | prediCt | market | owner confirmed; layout above; **seed open** |
 | YES / NO outcome mints (Token-2022) | Token-2022 | market | confirmed; authority = per-market PDA |
 | per-market authority | — (PDA) | market | is the Market PDA itself (mint+delegate+close+metadata auth) |
-| CASH vault (ATA) | market PDA | market | confirmed via split/merge rosters |
+| CASH vault | Market PDA, or its Group | market, or shared by a Group's markets | confirmed via split/merge rosters and vault owners |
+| Group (grows 36 B per market) | prediCt | group of markets | Anchor account `Group`, disc `d1f9d03fb659bafe`; see [Group account](#group-account) |
 | JanusFI pool state (**451 B**) | JanusFI | market | 1,897 accounts, 4 distinct magics; layout open |
 | BisonFI pool state (**2048 B**) | BisonFI | market | magic `PREDMKT\0`; market pubkey @48; partially decoded below |
 | user settings PDA | prediCt | user | exists (create/update/close ix); **seed + fields open** |
@@ -281,6 +291,20 @@ Verified 2026-09-11. **29,674** accounts of **113 B** owned by prediCt, all shar
 discriminator `93e578389e564dd1`, with the **owner wallet at offset 8**. One per trader, so
 the count is a chain-derived floor on wallets that have ever traded World. Reproduce: `getProgramAccounts` on prediCt, group by `space`.
 
+## Group account
+
+Verified 2026-12-09. Some markets keep their CASH vault under a **Group** account instead of
+the Market itself: an Anchor account `Group` (discriminator `d1f9d03fb659bafe` =
+`sha256("account:Group")[:8]`) owned by prediCt. A Group lists the pubkeys of its markets,
+grows by 36 bytes per market, and owns one CASH vault shared by all of them. 1,935 of the
+5,155 Market accounts on 2026-12-09 are grouped.
+
+`merge` with the 11-account roster fails on a grouped market with `owner does not match`:
+the vault's owner is the Group, not the Market the instruction names. How a Group is
+created, and how its markets redeem, is [open](#open-questions). Reproduce:
+`getProgramAccounts` on prediCt for the 320-byte Markets, read each vault's owner
+(token-account bytes 32–64), and compare it with the Market.
+
 ## Outcome tokens
 
 Token-2022, 6 decimals. Name/ticker in the `tokenMetadata` extension, e.g.
@@ -291,35 +315,27 @@ authority — this is how `prediCt` settles: it can seize (permanent delegate) a
 losing side and close the mint. Token-2022 emits `Warning: Mint has a permanent delegate,
 so tokens in this account may be seized at any time` on every transfer.
 
-## split/merge are permissionless
+## Who can split and merge
 
-`split` and `merge` are callable by any wallet, not only by JanusFI/BisonFI. The maker
-appears on these instructions because Phantom's frontend routes trades through it, not
-because `prediCt` requires it — a routing convention, not on-chain access control.
+Verified 2026-12-09, by simulation against the deployed program.
 
-The program's only constraints on the caller are that it **signs** and **owns the CASH
-source account** (account 5's token-owner must equal the signer at account 0, which the
-Token-2022 `TransferChecked` enforces). Nothing ties the caller to a registered maker:
+- **`split` is limited to the market makers** since the 2026-11-26 upgrade. Called from an
+  ordinary wallet it fails with `Unauthorized` (Anchor error 6043), with the old 11-account
+  roster or the new 12-account one, on any market. Every `split` on mainnet comes from
+  JanusFI, BisonFI or Tri3NG. Reproduce: simulate a `split` from any wallet that holds CASH.
+- **`merge` is still open** on markets that hold their own CASH vault: any wallet holding
+  both legs can burn N YES + N NO for exactly N CASH, at a true 1.0 basis, with no maker and
+  no fee. Reproduce with [`../selfserve/merge.py`](../selfserve/merge.py). On a
+  [grouped market](#group-account) the same call fails.
 
-- The Market account stores creator, mints, and vault (offsets 40/72/104/136) — no maker
-  or pool field — so there is no `has_one` to bind the caller.
-- `split`/`merge` receive exactly 11 accounts, all identified; none is a config, registry,
-  or allowlist PDA. Anchor can only enforce constraints on accounts an instruction
-  receives, so no maker-allowlist check is even expressible here.
-
-The mints and vault passed must be the target market's own, and the market must be open
-(resolved markets are `close_market`'d, so their mints/vault no longer exist).
-
-**Consequence.** A user can mint a complete set (`split`) and redeem it (`merge`) directly,
-at a true 1.0 basis, bypassing whatever spread and fee the maker's quote carries. Confirmed end
-to end on mainnet: 1 CASH splits into 1 YES + 1 NO and the pair merges back to exactly
-1 CASH, value-conserving to the raw unit. Reproduce with the wallet-signing scripts
-in [`../selfserve/`](../selfserve/) (`split.py` / `merge.py`).
+Before the upgrade both instructions took 11 accounts and accepted any signer that owned the
+CASH source account: 1 CASH split into 1 YES + 1 NO and the pair merged back to exactly
+1 CASH on mainnet.
 
 ## Worked trade decode: price and fee
 
-There is no pool you bet into and no order book you match against. A market maker (JanusFI
-or BisonFI), reached through the DFlow RFQ router, quotes a price and fills your trade by
+There is no pool you bet into and no order book you match against. A market maker (JanusFI,
+BisonFI or Tri3NG), reached through the DFlow RFQ router, quotes a price and fills your trade by
 minting a complete set and keeping the other leg — or, when it already holds the requested
 side, by selling straight from inventory with no `split` at all. A real buy decodes to:
 
@@ -404,6 +420,12 @@ hold the market catalog, quote prices, and drive resolution.
 > proxies** that need no API key — the full market catalog and *fillable* outcome-token
 > quotes are both public. The `api.world.xyz` / `quote-api.dflow.net` findings below still
 > hold for those hosts; they are simply no longer the only way in.
+>
+> **Gated again since October 2026 (verified 2026-12-09).** The order proxy now serves only
+> World's web app: the app loads Cloudflare Turnstile, and its fetch wrapper sends the
+> Turnstile token as `Authorization: Bearer <token>` on every request to
+> `aggregator-api-proxy.world-xyz.workers.dev`. Without it every path returns `404` with an
+> empty body. The market catalog is still open.
 
 ### World's own surfaces
 
@@ -415,8 +437,8 @@ hold the market catalog, quote prices, and drive resolution.
   | Host | Role | Access |
   |---|---|---|
   | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | full market catalog | **open** |
-  | `aggregator-api-proxy.world-xyz.workers.dev/order` | fillable outcome-token quotes + built tx | **open** |
-  | `users-api.world.xyz/api/v1` | per-user data | not probed |
+  | `aggregator-api-proxy.world-xyz.workers.dev/order` | fillable outcome-token quotes + built tx | **web app only** (Turnstile token) |
+  | `users-api.world.xyz/api/v1` | per-user data | `404` to an unauthenticated request |
   | `orb.helius.dev` | the app's RPC | third-party |
 
   The catalog paginates by `cursor` (**4,000 markets** at time of writing) and carries, per
@@ -428,15 +450,12 @@ hold the market catalog, quote prices, and drive resolution.
   ([open question 1](#open-questions)) — the addresses are published. **3,160 of the 4,000
   are initialized on-chain.** Reproduce:
   `curl -s -H 'origin: https://world.xyz' 'https://markets-api-proxy.world-xyz.workers.dev/api/v1/markets'`
-- **`aggregator-api-proxy…/quote`** refuses outcome tokens with
-  `use_order_endpoint_for_prediction_markets`; `/order` serves them, keyless, returning a
+- **`aggregator-api-proxy…`**, before the Turnstile gate: `/quote` refused outcome tokens
+  with `use_order_endpoint_for_prediction_markets`, and `/order` served them, returning a
   `routePlan` whose sole venue is `DFlow Prediction Market Router`.
-- **`api.world.xyz`** still returns `403` with an empty body on every path and method —
-  but it is not the path the web app uses. Reproduce:
-  `curl -s -o /dev/null -w '%{http_code}' https://api.world.xyz/markets` → `403`.
 - **`api.world.xyz`** is World's own backend — the market catalog Phantom renders. It sits
   behind Cloudflare and returns `403` with an empty body on every path and method, so its
-  contents are gated. Reproduce:
+  contents are gated. It is not the path the web app uses. Reproduce:
   `curl -s -o /dev/null -w '%{http_code}' https://api.world.xyz/markets` → `403`.
 - **`m.world.xyz/<mint>`** serves each outcome mint's metadata JSON (name/symbol/uri), the
   same uri embedded in the Token-2022 metadata extension. It 404s once a market is closed.
@@ -475,7 +494,9 @@ mint (both buy and sell directions).
 > `aggregator-api-proxy.world-xyz.workers.dev/order` returns a complete, fillable quote for
 > outcome mints with **no API key**, including `outAmount`, `priceImpactPct`, a `routePlan`
 > and, when `userPublicKey` is supplied, a `platformFee`. The gating described here applies
-> to `dev-quote-api.dflow.net` only. Reproduce (with a live YES mint
+> to `dev-quote-api.dflow.net` only. Since October 2026 that proxy requires World's
+> Turnstile token ([World's own surfaces](#worlds-own-surfaces)), so a script outside the web
+> app gets no fillable quote from any of these hosts. Reproduce (with a live YES mint
 from `tools/decode_market.py`):
 
 ```bash
@@ -504,6 +525,10 @@ Bytecode-level items, out of the current read-only scope:
 5. **Resolved Market tail layout** — markets close too fast to observe a
    resolved-but-still-open account.
 6. **CASH issuance/redemption** — the Bridge side (mint against USD, redemption path).
+7. **The twelfth `split` account** — `8xea…` is on every `split` since the 2026-11-26
+   upgrade; its role is open.
+8. **Grouped markets** — how a [Group](#group-account) is created, and which accounts `merge`
+   takes on a grouped market.
 
 (BiSoNH role solved: pay-in ramp venue — see [World core](#world-core) and
 [Peripheral liquidity](#peripheral-liquidity-not-world--the-cashusdcsol-onoff-ramp).)
