@@ -12,6 +12,7 @@ PROGRAMS = {
     "DFlow orchestrator": "DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH",
     "JanusFI (market maker)": "JanusXpm3gsW3c9ErNoUgHppL8dGLvZKB7uekkJEYFP",
     "BisonFI (market maker)": "2DNbzPochEcyCcWMbL4d9S3u9QqQEj5bbe6cSZFvKsbh",
+    "Tri3NG (market maker)": "Tri3NG4HkZ6DddYPKoX2ehgkqFtDuej9Aspw5BmvSo4",
 }
 
 

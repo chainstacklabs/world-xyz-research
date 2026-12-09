@@ -20,7 +20,7 @@ wallet as ordinary Solana tokens, and payouts settle in **CASH**, a dollar stabl
 issued by Bridge (Stripe's stablecoin arm).
 
 It is not one program but a composed system: World's own market program (**prediCt**)
-holds the collateral and mints outcome tokens; **market makers** (JanusFI, BisonFI) quote
+holds the collateral and mints outcome tokens; **market makers** (JanusFI, BisonFI, Tri3NG) quote
 prices and provide liquidity; the **DFlow** router connects your wallet to the makers; and
 CASH is the money layer underneath. Who controls which piece — and what that means for
 your position — is the core finding of this research.
@@ -31,7 +31,8 @@ Every market is a pair of tokens: **YES** and **NO**. The program mints them onl
 equal pairs — lock 1 CASH, get 1 YES + 1 NO (a *complete set*) — and burns them the same
 way. At resolution a winning token redeems for exactly 1 CASH; the losing one goes to
 zero. That's the whole on-chain protocol: an exact, fee-free vault with no pricing math
-in it.
+in it. Since 26 November 2026 the program mints sets only for the market makers; anyone
+holding both tokens can still redeem them on most markets.
 
 Prices come from the market makers. When you buy, your CASH goes through DFlow to a
 maker, which mints a complete set, hands you the side you bet on, and keeps the other.
@@ -72,9 +73,11 @@ The full trade decode — real transaction, price and fee math to the raw unit �
   this key — the chain cannot tell whether an outcome came from Chainlink or from anyone
   else holding the key. There is no dispute window or refund instruction.
 - **World owns its main market maker.** JanusFI shares prediCt's upgrade key, so one key
-  can rewrite both the market rules and the in-house maker's pricing. BisonFI is
-  independently controlled; DFlow is third-party infrastructure.
-- **All four programs are upgradeable.** None is immutable.
+  can rewrite both the market rules and the in-house maker's pricing. BisonFI and Tri3NG
+  have their own upgrade keys; DFlow is third-party infrastructure.
+- **Every program in the path is upgradeable.** None is immutable. The 2026-11-26 `prediCt`
+  upgrade, for example, limited `split`, the instruction that mints outcome tokens, to the
+  market makers.
 - **Your tokens are yours, but seizable by design.** Each market's token pair carries a
   *permanent delegate* — the standard Token-2022 mechanism World uses to burn the losing
   side at settlement. The same power means the protocol authority can move or destroy
@@ -102,23 +105,22 @@ A World action is usually not one call — it spans two surfaces. The **on-chain
 hold the money and enforce the rules; **off-chain backends** decide what markets exist,
 what a trade is worth, and when to resolve, then hand the user a transaction to sign.
 
-**Buying is the clearest case.** It is not a single permissionless contract call — it is
-two steps:
+**Buying is the clearest case.** It is two steps, and World and its makers control both:
 
 1. **Off-chain.** The app asks an order server for a quote. DFlow picks a market maker, which sets the price and the fee and returns a *fully built
-   transaction*. Since the web app shipped, this is **open**: World's own
-   `aggregator-api-proxy.world-xyz.workers.dev/order` serves fillable outcome-token quotes
-   with no API key. (The original survey found this gated; that applied to
-   `quote-api.dflow.net` / `dev-quote-api.dflow.net`, which are still key-bound.)
-2. **On-chain (permissionless).** The user signs and submits that transaction. It routes
-   through the maker into `prediCt.split`, mints a complete set, and hands over one leg.
-   *Anyone* can submit this half — the program enforces no maker allowlist.
+   transaction*. World's own `aggregator-api-proxy.world-xyz.workers.dev/order` serves these
+   quotes only to its web app: the app passes a Cloudflare Turnstile browser check and sends
+   the token as a bearer header; without it every path returns an empty `404`. DFlow's own
+   `quote-api.dflow.net` needs an API key.
+2. **On-chain.** The user signs and submits that transaction. It routes through the maker
+   into `prediCt.split`, which mints a complete set and hands over one leg. Since the
+   2026-11-26 upgrade, `split` accepts only the market makers: called from an ordinary
+   wallet it fails with `Unauthorized`.
 
-So "permissionless" is true of the on-chain half only — the price and the market catalog
-are still decided off-chain, even though they are now readable by anyone. The exception:
-you can skip the off-chain
-surface entirely and call `prediCt.split` yourself — verified permissionless on mainnet,
-at a true 1.0 basis, no maker and no API key ([`selfserve/`](selfserve/)).
+So the price, the market catalog and the minting of outcome tokens are all decided by
+World and its makers. What any holder can still do directly is redeem: `merge` burns a
+YES + NO pair back into exactly 1 CASH, with no maker and no API key, on markets that hold
+their own CASH vault ([`selfserve/`](selfserve/)).
 
 ### On-chain — the programs
 
@@ -126,9 +128,10 @@ Who calls each instruction on mainnet. Details in [`docs/reference.md`](docs/ref
 
 | Action | Instruction | Who can call | Off-chain half |
 |---|---|---|---|
-| **Buy** (mint set, take one leg) | maker CPI → `split` | anyone can submit; maker-routed in practice | DFlow `/order` builds the tx + maker quote |
+| **Buy** (mint set, take one leg) | maker CPI → `split` | market makers only (since 2026-11-26) | DFlow `/order` builds the tx + maker quote |
 | **Sell / exit early** | swap → `merge` / transfer | anyone | DFlow `/order` (reverse) |
-| **Split / merge directly** | `split` / `merge` | **any wallet** — verified, 1.0 basis | none — pure on-chain, bypasses the spread |
+| **Merge directly** | `merge` | **any holder** of both legs, on markets that hold their own CASH vault — 1.0 basis | none — pure on-chain, bypasses the spread |
+| **Split directly** | `split` | refused for ordinary wallets since 2026-11-26 (`Unauthorized`) | — |
 | **Hold / transfer positions** | Token-2022 transfer | anyone — but the per-market permanent delegate can seize | none |
 | **Create a market** | `initialize_market` | operator key only | World's off-chain automation triggers it |
 | **Resolve** | `determine_outcome` | operator key only | Chainlink Data Streams + CRE compute the outcome off-chain |
@@ -139,13 +142,13 @@ Who calls each instruction on mainnet. Details in [`docs/reference.md`](docs/ref
 ### Off-chain — the backends
 
 What runs off-chain, and what's reachable. Endpoint detail and reproduce steps
-in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-09-11.
+in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-12-09.
 
 | Surface | Host | Role | Access |
 |---|---|---|---|
 | World frontend | `world.xyz` | Full React SPA | open |
-| Market catalog | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | 4,000 markets with live bid/ask, volume, open interest, rules, and the on-chain `marketLedger`/`yesMint`/`noMint` | **open, no key** |
-| Trade quotes & tx build | `aggregator-api-proxy.world-xyz.workers.dev/order` | Maker RFQ quote + constructed swap tx; carries the platform fee | **open, no key** |
+| Market catalog | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | Every market with live bid/ask, volume, open interest, rules, and the on-chain `marketLedger`/`yesMint`/`noMint` | **open, no key** |
+| Trade quotes & tx build | `aggregator-api-proxy.world-xyz.workers.dev/order` | Maker RFQ quote + constructed swap tx; carries the platform fee | **web app only** (Cloudflare Turnstile token; empty `404` without it) |
 | World backend | `api.world.xyz` | Not the path the web app uses | **gated** (Cloudflare 403) |
 | Outcome-token metadata | `m.world.xyz/<mint>` | Per-market name/symbol JSON | open per mint (404s once a market closes) |
 | Trade quotes (DFlow direct) | `quote-api.dflow.net` `GET /order` | Same surface, DFlow-hosted | **gated** (`x-api-key`, approval) |
@@ -163,8 +166,9 @@ in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-09
 - [`world_idls/`](world_idls/) — on-chain IDLs (DFlow publishes; prediCt/Janus/Bison do not).
 - [`tools/`](tools/) — Python that reproduces every on-chain claim (read-only; no keys).
 - [`selfserve/`](selfserve/) — wallet-signing scripts that transact directly with the
-  protocol (swap, split, merge, sweep). These **sign and broadcast real mainnet txs**;
-  they demonstrate that split/merge are permissionless.
+  protocol (swap, merge, sweep). These **sign and broadcast real mainnet txs**;
+  they demonstrate that any holder can merge a complete set without a maker, on markets
+  that hold their own CASH vault.
 
 ## Reproduce
 
@@ -183,6 +187,5 @@ uv run tools/classify_ix.py DetermineOutcome  # show resolution has no oracle ac
 
 Primarily read-only reverse-engineering and documentation. The one exception is
 [`selfserve/`](selfserve/), wallet-signing scripts that transact directly to verify the
-permissionless split/merge finding; they never generate or hold a key and simulate before
-sending. Bytecode disassembly (maker pricing curve, PDA seeds, event payloads) is out of
+merge finding; they never generate or hold a key and simulate before sending. Bytecode disassembly (maker pricing curve, PDA seeds, event payloads) is out of
 the current scope — see [open questions](docs/reference.md#open-questions).
