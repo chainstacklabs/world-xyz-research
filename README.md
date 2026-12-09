@@ -167,7 +167,8 @@ in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-12
 - [`tools/`](tools/) — Python that reproduces every on-chain claim (read-only; no keys).
 - [`selfserve/`](selfserve/) — wallet-signing scripts that transact directly with the
   protocol (swap, merge, sweep). These **sign and broadcast real mainnet txs**;
-  they demonstrate that any holder can merge a complete set without a maker.
+  they demonstrate that any holder can merge a complete set without a maker, on markets
+  that hold their own CASH vault.
 
 ## Reproduce
 

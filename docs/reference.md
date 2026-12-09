@@ -301,9 +301,11 @@ grows by 36 bytes per market, and owns one CASH vault shared by all of them. 1,9
 
 `merge` with the 11-account roster fails on a grouped market with `owner does not match`:
 the vault's owner is the Group, not the Market the instruction names. How a Group is
-created, and how its markets redeem, is [open](#open-questions). Reproduce:
+created, and how its markets redeem, is [open](#open-questions). Reproduce the grouping:
 `getProgramAccounts` on prediCt for the 320-byte Markets, read each vault's owner
-(token-account bytes 32–64), and compare it with the Market.
+(token-account bytes 32–64), and compare it with the Market. Reproduce the failure:
+simulate a `merge` with the 11-account roster for a wallet holding both legs of a grouped
+market (`simulateTransaction` with `sigVerify: false`).
 
 ## Outcome tokens
 

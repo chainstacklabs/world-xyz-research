@@ -32,8 +32,9 @@ first; all loaders/slots via `getAccountInfo` → ProgramData.
 > | DFlow orchestrator | 431,673,740 | **445,366,103** | **479,095,093** |
 >
 > Upgrade authorities are unchanged. The 2026-11-26 prediCt upgrade limited `split` to the
-> market makers — see [Who can split and merge](docs/reference.md#who-can-split-and-merge). The prediCt upgrade is where two instructions absent
-> from the original survey came from — see
+> market makers — see [Who can split and merge](docs/reference.md#who-can-split-and-merge).
+> The earlier upgrade, to slot 436,239,452 (recorded 2026-09-11), is where two instructions
+> absent from the original survey came from — see
 > [the instruction set](docs/reference.md#predict-instruction-set). Anything in this repo
 > describing prediCt's behaviour should be read against the version it was surveyed on.
 
