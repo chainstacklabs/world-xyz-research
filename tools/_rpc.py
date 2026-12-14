@@ -1,6 +1,6 @@
 """Shared Solana JSON-RPC client for the World dossier.
 
-Reads SOL_RPC from env, else from ../.env, else ../../zonda/case/.env.
+Reads SOL_RPC from env, else from the repo's .env.
 Chainstack rejects the default Python-urllib User-Agent (403), so we send a
 curl-style UA. Stdlib only — read tools run with `uv run --no-project`.
 """

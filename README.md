@@ -22,8 +22,8 @@ issued by Bridge (Stripe's stablecoin arm).
 It is not one program but a composed system: World's own market program (**prediCt**)
 holds the collateral and mints outcome tokens; **market makers** (JanusFI, BisonFI, Tri3NG) quote
 prices and provide liquidity; the **DFlow** router connects your wallet to the makers; and
-CASH is the money layer underneath. Who controls which piece — and what that means for
-your position — is the core finding of this research.
+CASH is the money layer underneath. Who controls which piece, and what that means for
+your position, is set out in [Who controls what](#who-controls-what).
 
 ## How a bet works
 
@@ -39,7 +39,7 @@ maker, which mints a complete set, hands you the side you bet on, and keeps the 
 The price you pay is the market's probability for your outcome — 0.25 CASH per YES token
 means the market says 25%. The maker prices the two sides to sum slightly above $1; that
 gap is its fee. **The size of that take is not fixed** — it is a per-fill parameter set
-by whoever builds the transaction, and has been observed from ~0% up to ~8% of the stake;
+by whoever builds the transaction, and has been observed from ~0% to over 10% of the stake;
 see [the fee note](docs/reference.md#worked-trade-decode-price-and-fee).
 
 You are not locked in until resolution — outcome tokens are ordinary tokens with a
@@ -56,7 +56,7 @@ liquidity and resolution choices:
 | Outcome tokens | Solana Token-2022 YES/NO pairs | Ethereum ERC-1155 YES/NO (Gnosis CTF) |
 | Collateral | CASH (Bridge/Stripe stablecoin) | USDC |
 | Price formation | market maker quotes, mints sets on demand | order book (off-chain book, on-chain settle) |
-| Trading fee | variable, integrator-set; ~0–8% of stake observed | 0% trading fee (historically) |
+| Trading fee | variable, integrator-set; ~0% to over 10% of stake observed | 0% trading fee (historically) |
 | Sell / early exit | yes — swap back to CASH anytime | yes — sell on the book anytime |
 | Payout | operator pushes CASH to winners | claim/redeem yourself |
 | Resolution | single operator key, no on-chain oracle | UMA optimistic oracle with dispute window |
@@ -72,13 +72,13 @@ The full trade decode — real transaction, price and fee math to the raw unit �
   proof. World's Chainlink integration (Data Streams + CRE) operates off-chain and feeds
   this key — the chain cannot tell whether an outcome came from Chainlink or from anyone
   else holding the key. There is no dispute window or refund instruction.
-- **World owns its main market maker.** JanusFI shares prediCt's upgrade key, so one key
-  can rewrite both the market rules and the in-house maker's pricing. BisonFI and Tri3NG
+- **prediCt and JanusFI share one upgrade key.** One key can rewrite both the market rules
+  and JanusFI's pricing. BisonFI and Tri3NG
   have their own upgrade keys; DFlow is third-party infrastructure.
 - **Every program in the path is upgradeable.** None is immutable. The 2026-11-26 `prediCt`
   upgrade, for example, limited `split`, the instruction that mints outcome tokens, to the
   market makers.
-- **Your tokens are yours, but seizable by design.** Each market's token pair carries a
+- **Outcome tokens carry a permanent delegate.** Each market's token pair carries a
   *permanent delegate* — the standard Token-2022 mechanism World uses to burn the losing
   side at settlement. The same power means the protocol authority can move or destroy
   positions.
@@ -176,7 +176,7 @@ in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-12
   upgradeability, seizability, the Bridge-stablecoin layer, risk table.
 - [`ADDRESSES.md`](ADDRESSES.md) — every address the research relies on, with role and
   verification method.
-- [`world_idls/`](world_idls/) — on-chain IDLs (DFlow publishes; prediCt/Janus/Bison do not).
+- [`world_idls/`](world_idls/) — on-chain IDLs (DFlow publishes; prediCt/Janus/Bison/Tri3NG do not).
 - [`tools/`](tools/) — Python that reproduces every on-chain claim (read-only; no keys).
 - [`selfserve/`](selfserve/) — wallet-signing scripts that transact directly with the
   protocol (swap, merge, sweep). These **sign and broadcast real mainnet txs**;

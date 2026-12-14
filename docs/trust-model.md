@@ -2,7 +2,7 @@
 
 What you are trusting when you hold a World position. Every claim below is decoded from
 mainnet transactions and account state; instruction-level detail lives in
-[reference.md](reference.md). Verified: 2026-07-09.
+[reference.md](reference.md). Verified: 2026-07-09; re-checked 2026-12-09 and 2026-12-14.
 
 Short version: World is **non-custodial for your tokens but not trustless for outcomes**.
 Your position lives in your own wallet, but a single operator key decides who wins with no
@@ -22,7 +22,7 @@ program passing Verifier + AccessController + Config accounts; none of that is p
 
 The signer is always `DDucv2DeUsTsg1rfAcWAnUSUVpqfdHEzxX66ARB2JYVg` — a single signer
 across every `determine_outcome`. It is not a human clicking buttons: it is a
-high-frequency automated key (6,000+ signatures within a few minutes of scanning) that
+automated key (1,000 signatures in about an hour on 2026-12-14) that
 also runs `initialize_market`, `update_metadata`, `redeem_outcome_for_user`, and
 `close_market`. One automated key runs the entire market lifecycle: create → resolve →
 pay winners → close.
@@ -99,7 +99,7 @@ None of the programs is immutable:
 | Program | Upgrade authority | Controlled by |
 |---|---|---|
 | prediCt (market logic, split/merge/settle) | `6YrRV52…Kj7b` | World |
-| JanusFI (market maker) | `6YrRV52…Kj7b` | **World (same key)** |
+| JanusFI (market maker) | `6YrRV52…Kj7b` | same key as prediCt |
 | BisonFI (market maker) | `6dDjBZ…YipS` | independent third party |
 | Tri3NG (market maker) | `thxNtk…xY4B` | its own key |
 | DFlow (router) | `9uo2iJ…wgsh` | DFlow (third-party infra) |
@@ -130,9 +130,11 @@ CASH (`CASHx9…CASH`, Token-2022) is issued via **Bridge**
 
 - **permanent delegate + close authority** `E7Jd…B3qw` — the issuer can seize or burn CASH
   from any account.
-- **freeze authority** `AyCP…prY5` — the issuer can freeze any CASH account.
-- **confidential-transfer** authority and a **transfer-hook** authority `3etmw…q2vb`
-  (no hook program set yet, but the slot is authority-controlled and can be armed).
+- **freeze authority** `DtE4…br5f` (was `AyCP…prY5` until at least 2026-07-10; checked
+  2026-12-14) — the issuer can freeze any CASH account.
+- **confidential-transfer authority** `E7Jd…B3qw`, and a **transfer-hook** authority
+  `3etmw…q2vb` (no hook program set yet, but the slot is authority-controlled and can be
+  armed).
 
 So beneath World's own trust assumptions sits a fully controllable regulated stablecoin:
 the CASH issuer can freeze or claw back the collateral independent of World.
@@ -142,8 +144,8 @@ the CASH issuer can freeze or claw back the collateral independent of World.
 - **Custody of your position** — outcome tokens are Token-2022 balances in your own
   wallet, not held by World or Phantom. Confirmed by the `split` account roster (the
   YES/NO recipient token accounts are user-owned).
-- **Off-chain price to place a trade** — pricing is a live on-chain swap through DFlow →
-  maker; the fill and resulting token balances are all on-chain and verifiable per tx.
+- **Settlement of a fill** — the price is quoted off-chain by the maker, but the fill and
+  the resulting token balances are on-chain and verifiable per tx.
 
 ## Risk summary
 
@@ -151,6 +153,6 @@ the CASH issuer can freeze or claw back the collateral independent of World.
 |---|---|---|
 | Single automated operator key resolves all outcomes, no on-chain oracle | High | Cap exposure per market; watch `determine_outcome` signer; treat as counterparty risk |
 | All programs upgradeable (curve/payout can change) | High | Re-verify after any deploy-slot change |
-| Outcome tokens seizable/burnable (permanent delegate) | Medium | Inherent to settlement; redeem winners promptly |
+| Outcome tokens seizable/burnable (permanent delegate) | Medium | Inherent to settlement; exit before resolution if concerned |
 | CASH issuer (Bridge) freeze/clawback | Medium | External to World; standard regulated-stablecoin risk |
 | No refund/dispute instruction | Medium | No recourse if a market is misresolved |
