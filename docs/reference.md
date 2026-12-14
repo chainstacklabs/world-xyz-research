@@ -19,7 +19,7 @@ section carries its reproduce command. Verified: 2026-07-09/10 (mainnet); the 20
 | Contract | Address | Role | Control |
 |---|---|---|---|
 | **prediCt** | `prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM` | Market program: mint/burn outcome-token complete sets (`split`/`merge`), resolve (`determine_outcome`), pay (`redeem_outcome_for_user`), close (`close_market`). Anchor, IDL withheld, emits Anchor events. | upgrade `6YrR…Kj7b` (World); operated by key `DDucv2De…` |
-| **JanusFI** | `JanusXpm3gsW3c9ErNoUgHppL8dGLvZKB7uekkJEYFP` | Market maker AMM. CPIs `prediCt.split/merge` to fill trades. No IDL. | upgrade `6YrR…Kj7b` — same key as prediCt → World's own MM |
+| **JanusFI** | `JanusXpm3gsW3c9ErNoUgHppL8dGLvZKB7uekkJEYFP` | Market maker AMM. CPIs `prediCt.split/merge` to fill trades. No IDL. | upgrade `6YrR…Kj7b` — same key as prediCt |
 | **BisonFI** | `2DNbzPochEcyCcWMbL4d9S3u9QqQEj5bbe6cSZFvKsbh` | Market maker AMM. Also CPIs `prediCt.split/merge`. No IDL. | upgrade `6dDj…YipS` — independent third party |
 | **Tri3NG** | `Tri3NG4HkZ6DddYPKoX2ehgkqFtDuej9Aspw5BmvSo4` | Market-maker program; DFlow routes to it like JanusFI and BisonFI. CPIs `prediCt.split/merge`. No IDL. | upgrade `thxN…xY4B` — its own key |
 | **BiSoNH** | `BiSoNHVpsVZW2F7rx2eQ59yQwKxzU5NvBcmKshCSUypi` | Second Bison program (same team, upgrade `6dDj…YipS`). Spot-swap venue on the pay-in ramp: executes SOL→USDC→CASH conversion legs inside DFlow routes ahead of the prediction leg. Legacy SPL Token; never CPIs prediCt. Details in [Peripheral liquidity](#peripheral-liquidity-not-world--the-cashusdcsol-onoff-ramp). | `6dDj…YipS` |
@@ -67,7 +67,7 @@ operator key  DDucv2De…  ──→ prediCt.{initialize_market, determine_outco
 ```
 
 CPI edges: `AToken→Token2022`, `prediCt→Token2022` (112), `prediCt→prediCt`
-(28, event-CPI), `JanusFI→prediCt` (6), `BisonFI→prediCt` (8), `Tri3NG→prediCt` (since November 2026), `DFlow→{JanusFI,BisonFI,
+(28, event-CPI), `JanusFI→prediCt` (6), `BisonFI→prediCt` (8), `Tri3NG→prediCt` (since November 2026), `DFlow→{JanusFI,BisonFI,Tri3NG,
 Meteora,PumpSwap,Raydium,Orca,…}`, `DFlow→DFlow` (138, internal). The Chainlink Data
 Streams verifier: 0 edges anywhere. Reproduce: `uv run python tools/map_relations.py`.
 
@@ -365,7 +365,7 @@ exactly one tenth of the first.
 > [`../world_idls/dflow.json`](../world_idls/dflow.json)), set by whoever builds the
 > transaction, not enforced by `prediCt`. Observed since: a trade whose complete set
 > priced to **exactly 1.0000** with fees charged separately at **10.87%** of the buyer's
-> CASH input; and quotes from the open order endpoint following
+> CASH input; and quotes from the order endpoint (open at the time) following
 > `feeBps ≈ 800 × (1 − price)` — ~7.9% on a long shot, ~0.03% on a near-certainty
 > (n=37 legs, max residual 0.9 bps). The fee appears only when the order is built for an
 > attributed `userPublicKey`. Treat any single fee number here as path-specific.
@@ -434,7 +434,7 @@ hold the market catalog, quote prices, and drive resolution.
 - **`world.xyz`** is now a full React SPA (~2.9 KB shell, Vite/rolldown), no longer the
   holding page of the original survey. It lazy-loads `/assets/api-*.js` and
   `/assets/price-*.js` chunks; grep those — not the entry bundle — for backend hosts.
-- **Open proxies (no API key).** The app's backends, recovered from those chunks:
+- **Web-app backends.** Recovered from those chunks:
 
   | Host | Role | Access |
   |---|---|---|
@@ -443,14 +443,14 @@ hold the market catalog, quote prices, and drive resolution.
   | `users-api.world.xyz/api/v1` | per-user data | `404` to an unauthenticated request |
   | `orb.helius.dev` | the app's RPC | third-party |
 
-  The catalog paginates by `cursor` (**4,000 markets** at time of writing) and carries, per
+  The catalog paginates by `cursor` (**4,000 markets** on 2026-09-11) and carries, per
   market: `yesBid`/`yesAsk`/`noBid`/`noAsk`, `volume`, `volume24hFp`, `openInterestFp`,
   `tradesTotal`, `trades24h`, `uniqueTraders`, resolution `rules`, a
   `metadata.chainlink_market_id`, a `disputeWindowSeconds`, and an `accounts` map giving
   **`marketLedger`, `yesMint`, `noMint`, `isInitialized`** per collateral mint. That map
   makes market discovery trivial and sidesteps the unsolved PDA-seed derivation
   ([open question 1](#open-questions)) — the addresses are published. **3,160 of the 4,000
-  are initialized on-chain.** Reproduce:
+  were initialized on-chain** that day. Reproduce:
   `curl -s -H 'origin: https://world.xyz' 'https://markets-api-proxy.world-xyz.workers.dev/api/v1/markets'`
 - **`aggregator-api-proxy…`**, before the Turnstile gate: `/quote` refused outcome tokens
   with `use_order_endpoint_for_prediction_markets`, and `/order` served them, returning a
@@ -495,8 +495,8 @@ mint (both buy and sell directions).
 > integrators can obtain a fillable quote — no longer holds. World's own
 > `aggregator-api-proxy.world-xyz.workers.dev/order` returns a complete, fillable quote for
 > outcome mints with **no API key**, including `outAmount`, `priceImpactPct`, a `routePlan`
-> and, when `userPublicKey` is supplied, a `platformFee`. The gating described here applies
-> to `dev-quote-api.dflow.net` only. Since October 2026 that proxy requires World's
+> and, when `userPublicKey` is supplied, a `platformFee`. The `route_not_found` below is a
+> `dev-quote-api.dflow.net` result only. Since October 2026 that proxy requires World's
 > Turnstile token ([World's own surfaces](#worlds-own-surfaces)), so a script outside the web
 > app gets no fillable quote from any of these hosts. Reproduce (with a live YES mint
 from `tools/decode_market.py`):
@@ -508,7 +508,7 @@ curl -s 'https://dev-quote-api.dflow.net/order?inputMint=CASHx9KJUStyftLFWGvEVf5
 
 ## Open questions
 
-Bytecode-level items, out of the current read-only scope:
+Not yet answered:
 
 1. **PDA seed derivations** — still unsolved, but no longer blocking: World's open catalog
    publishes `marketLedger`/`yesMint`/`noMint` per market, so discovery does not require
@@ -517,7 +517,7 @@ Bytecode-level items, out of the current read-only scope:
    nonce/mint/counter/timestamp, ATA, counter brute 0–300k). Computed in-program → needs
    disassembly. State is *readable*; address *derivation* is not yet reproducible.
    (Per-market authority solved: it is the Market PDA.)
-2. **Maker internals** — how JanusFI/BisonFI price and manage inventory. *Partially
+2. **Maker internals** — how JanusFI/BisonFI/Tri3NG price and manage inventory. *Partially
    answered 2026-09-11*: the BisonFI pool (2048 B) is half-decoded and its on-chain writes
    carry no live quote (see [Maker pool state](#maker-pool-state-bisonfi-partial)); JanusFI's
    451-byte layout is still unmapped.
