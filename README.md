@@ -35,7 +35,8 @@ in it. Since 26 November 2026 the program mints sets only for the market makers;
 holding both tokens can still redeem them on most markets.
 
 Prices come from the market makers. When you buy, your CASH goes through DFlow to a
-maker, which mints a complete set, hands you the side you bet on, and keeps the other.
+maker, which either mints a complete set, hands you the side you bet on and keeps the
+other, or sells you that side from its own inventory; one fill can combine both.
 The price you pay is the market's probability for your outcome — 0.25 CASH per YES token
 means the market says 25%. The maker prices the two sides to sum slightly above $1; that
 gap is its fee. **The size of that take is not fixed** — it is a per-fill parameter set

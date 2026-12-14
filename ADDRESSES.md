@@ -39,6 +39,18 @@ first; all loaders/slots via `getAccountInfo` → ProgramData.
 > [the instruction set](docs/reference.md#predict-instruction-set). Anything in this repo
 > describing prediCt's behaviour should be read against the version it was surveyed on.
 
+## Maker trading accounts
+
+The accounts each market maker signs `split`/`merge` with and holds CASH and outcome tokens
+under (verified 2026-12-14; details in [World core](docs/reference.md#world-core)).
+
+| Maker | Account | Kind | Verified how |
+|---|---|---|---|
+| Tri3NG | `Ae52671Qs6UYCdvCmiEw3DVSNq3yfjMaZ3AjQHxJkw24` | system wallet, all markets | account 0 of Tri3NG's `prediCt` CPIs; `getAccountInfo` owner = System |
+| JanusFI | `4H6mGpUjmqMkHesdZim6AhrNkWtjqxPSBkjpM5LTGLw4` | JanusFI state account | account 0 of JanusFI's `prediCt` CPIs; owner = JanusFI |
+| BisonFI | one data-less PDA per market (e.g. `4LMi3fjvSd43qqSGEkrxPoLAsWxUNEpuduw1VJT7mvMw`) | holds that market's tokens, signs `split` | account 0 of BisonFI's `prediCt` CPIs; token transfers it authorizes are CPIs from BisonFI |
+| BisonFI CASH | `7ZqA8dqjSE95wa6Nr2hSigwJ4bYLALjzjSjcSBFo7TCR` | 128-byte BisonFI account, owner of Bison's CASH | CASH balance deltas in Bison fills; owner = BisonFI |
+
 ## $CASH — collateral (Bridge-issued stablecoin, not a World asset)
 
 | Field | Address / value | Verified how |

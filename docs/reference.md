@@ -29,6 +29,20 @@ Only JanusFI, BisonFI (`2DNbz`) and Tri3NG call `prediCt` to mint outcome tokens
 2026-11-26 upgrade `split` refuses ordinary wallets (see
 [Who can split and merge](#who-can-split-and-merge)).
 
+Each maker trades from a different kind of account (verified 2026-12-14). These are the
+accounts that sign `split`/`merge` and hold the maker's CASH and outcome tokens:
+
+| Maker | Trading account | Kind |
+|---|---|---|
+| Tri3NG | `Ae52671Qs6UYCdvCmiEw3DVSNq3yfjMaZ3AjQHxJkw24` | one system wallet for every market; signs `split`/`merge` and holds CASH and inventory |
+| JanusFI | `4H6mGpUjmqMkHesdZim6AhrNkWtjqxPSBkjpM5LTGLw4` | a JanusFI-owned state account |
+| BisonFI | one address per market, e.g. `4LMi3fjvSd43qqSGEkrxPoLAsWxUNEpuduw1VJT7mvMw` | data-less PDAs: BisonFI signs for them, they sign `split` and hold that market's outcome tokens; Bison's CASH sits under `7ZqA8dqjSE95wa6Nr2hSigwJ4bYLALjzjSjcSBFo7TCR`, a 128-byte BisonFI account |
+
+Tri3NG fills most trades: of 849 maker `split`/`merge` calls in trades on 2026-12-13/14,
+517 came from Tri3NG, 272 from BisonFI and 60 from JanusFI. Reproduce: `getTransaction` on
+DFlow-routed `prediCt` transactions; in the inner instructions, read account 0 of each
+`prediCt` call and the program one level above it.
+
 ### Routing (external infrastructure)
 
 | Contract | Address | Role |
@@ -162,7 +176,7 @@ metadata uri 404s once closed too).
 
 | # | Role (inferred) |
 |---|---|
-| 0 | **signer** and CASH payer: the calling maker's account (a JanusFI or BisonFI pool state, or a system account for Tri3NG) |
+| 0 | **signer** and CASH payer: the calling maker's trading account (see [the maker table](#world-core): a JanusFI state account, a per-market BisonFI PDA, or Tri3NG's system wallet) |
 | 1 | **Market** state account (owner = prediCt, 320 B) |
 | 2 | CASH mint |
 | 3 | YES outcome mint (Token-2022) |
@@ -373,6 +387,34 @@ exactly one tenth of the first.
 Reproduce: `getTransaction` on any DFlow buy → sum `preTokenBalances`/`postTokenBalances`
 deltas by owner+mint.
 
+### Inventory and mixed fills
+
+The decode above is the pure `split` case. A maker that already holds the side you want
+sells it from inventory instead, with no `split` and no CASH reaching the vault, and a
+single fill can do both and involve more than one maker. Inventory fills are routine:
+about two in five buys and close to half of sells move no new sets (verified 2026-12-14).
+
+A mixed buy decodes like this (amounts in CASH and tokens):
+
+| Flow | Amount |
+|---|---|
+| User pays | 500.07 USDC, swapped to 500.17 CASH on the ramp |
+| User receives | 1,832.58 YES |
+| Complete sets minted → market vault | 1,827.56 CASH → 1,827.56 YES + 1,827.56 NO |
+| From maker inventory | 5.02 YES |
+| Makers fund the rest | 1,113.70 + 254.92 CASH in, keep the NO legs |
+| Fees | 41.22 CASH |
+
+What the user paid net of fees always follows from conservation, whichever path the
+fill took: the vault holds exactly 1 CASH per set, so
+
+`user's net payment = net change in supply of the traded outcome mint + makers' net CASH change`
+
+Here 1,827.56 − 1,113.70 − 254.92 = 458.94, which matches 500.17 CASH in minus 41.22 in
+fees. For a pure inventory fill the supply change is zero and the payment is what the
+maker received; for a sell the same rule gives the proceeds. Reproduce: as above, summing
+the traded mint's deltas across all owners for the supply change.
+
 ## Payout path
 
 At resolution `determine_outcome` writes the u16 outcome. Winners are then paid by the
@@ -382,9 +424,10 @@ burns the losing side and tears the market down.
 
 Positions are tradeable before resolution: outcome tokens are ordinary Token-2022 balances
 with a continuous maker on the other side, so an early exit is a swap back to CASH (the
-reverse direction through DFlow): the seller's tokens go to the maker, which pairs them
-with its own inventory of the other side and CPIs `prediCt.merge`; the vault releases
-1 CASH per pair and the seller is paid net of spread. Reproduce sells: Dune
+reverse direction through DFlow): the seller's tokens go to the maker, which either keeps
+them as inventory and pays from its own CASH, or pairs them with its inventory of the
+other side and CPIs `prediCt.merge`, so that the vault releases 1 CASH per pair; the
+seller is paid net of spread. Reproduce sells: Dune
 `dflow_solana.swap_orchestrator_evt_swapevent`, `output_mint` = CASH, `input_mint` ≠ USDC,
 since 2026-06-20.
 
@@ -443,7 +486,8 @@ hold the market catalog, quote prices, and drive resolution.
   | `users-api.world.xyz/api/v1` | per-user data | `404` to an unauthenticated request |
   | `orb.helius.dev` | the app's RPC | third-party |
 
-  The catalog paginates by `cursor` (**4,000 markets** on 2026-09-11) and carries, per
+  The catalog paginates by `cursor` (**4,000 markets** on 2026-09-11; more than 40,000 on
+  2026-12-14, most of them finalized short crypto windows) and carries, per
   market: `yesBid`/`yesAsk`/`noBid`/`noAsk`, `volume`, `volume24hFp`, `openInterestFp`,
   `tradesTotal`, `trades24h`, `uniqueTraders`, resolution `rules`, a
   `metadata.chainlink_market_id`, a `disputeWindowSeconds`, and an `accounts` map giving
@@ -519,8 +563,9 @@ Not yet answered:
    (Per-market authority solved: it is the Market PDA.)
 2. **Maker internals** — how JanusFI/BisonFI/Tri3NG price and manage inventory. *Partially
    answered 2026-09-11*: the BisonFI pool (2048 B) is half-decoded and its on-chain writes
-   carry no live quote (see [Maker pool state](#maker-pool-state-bisonfi-partial)); JanusFI's
-   451-byte layout is still unmapped.
+   carry no live quote (see [Maker pool state](#maker-pool-state-bisonfi-partial)). The
+   accounts each maker trades from are mapped as of 2026-12-14 (see [World core](#world-core));
+   JanusFI's 451-byte layout is still unmapped.
 3. **DFlow RFQ order lifecycle** — the `open_order`/`fill_order`/`close_order` handshake
    (only the fill lands on-chain; the quote round-trip stays off-chain).
 4. **Event payloads** — decode prediCt's Anchor event-CPI data for exact per-trade records.
