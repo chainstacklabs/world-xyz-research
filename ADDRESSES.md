@@ -1,7 +1,7 @@
 # Addresses
 
 Every on-chain address the research relies on, with its role and how it was verified.
-Mainnet-beta. Addresses verified 2026-07-10; program state re-checked 2026-09-11 and 2026-12-09.
+Mainnet-beta. Addresses verified 2026-07-10; program state re-checked 2026-09-11, 2026-12-09 and 2026-12-30.
 Reproduce with the tools in [`tools/`](tools/); the
 narrative for each lives in [`docs/reference.md`](docs/reference.md) and
 [`docs/trust-model.md`](docs/trust-model.md).
@@ -32,7 +32,13 @@ first; all loaders/slots via `getAccountInfo` → ProgramData.
 > | DFlow orchestrator | 431,673,740 | **445,366,103** | **479,095,093** |
 >
 > On 2026-12-14 the DFlow orchestrator had moved again, to slot **479,873,678**; the other four
-> were unchanged. Upgrade authorities are unchanged. The 2026-11-26 prediCt upgrade limited `split` to the
+> were unchanged.
+>
+> On 2026-12-30 three programs had moved: the DFlow orchestrator to slot **484,726,056**
+> (2026-12-22), BiSoNH to **485,054,998** (2026-12-23) and JanusFI to **487,614,441**
+> (2026-12-30). prediCt, BisonFI and Tri3NG were unchanged.
+>
+> Upgrade authorities are unchanged. The 2026-11-26 prediCt upgrade limited `split` to the
 > market makers — see [Who can split and merge](docs/reference.md#who-can-split-and-merge).
 > The earlier upgrade, to slot 436,239,452 (recorded 2026-09-11), is where two instructions
 > absent from the original survey came from — see
