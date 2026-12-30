@@ -106,9 +106,9 @@ Severity and mitigations in the [risk table](docs/trust-model.md#risk-summary).
 |---|---|---|
 | 2026-07-01 | Launch. Quotes only through DFlow's API, which needs a key | Scripts could mint (`split`) and redeem (`merge`) sets, but not get quotes |
 | By 2026-09-11 | World's web app ships; its quote server answers anyone | Scripts could quote, trade, mint and redeem |
-| October 2026 | The quote server answers only World's web app (Cloudflare Turnstile) | No quotes or one-sided trades from scripts; the market catalog stays open |
+| October 2026 | The quote server answers only World's web app (Cloudflare Turnstile) | No quotes or one-sided trades from scripts; the market catalog stays readable |
 | 2026-11-26 | `prediCt` upgrade: `split` only for World's market makers | Only the makers can mint YES + NO; `merge` stays open on markets that hold their own vault |
-| December 2026 (first seen) | 38% of markets share one CASH vault through a [Group](docs/reference.md#group-account) | `merge` fails on those markets |
+| December 2026 (first seen) | Some markets share one CASH vault through a [Group](docs/reference.md#group-account): 36% of all markets on 2026-12-30, and 78% of the long-dated ones | `merge` fails on those markets |
 
 Trading in World's app works as before. Reading state, and holding or moving tokens, stay
 open to everyone.
@@ -156,12 +156,13 @@ Who calls each instruction on mainnet. Details in [`docs/reference.md`](docs/ref
 ### Off-chain — the backends
 
 What runs off-chain, and what's reachable. Endpoint detail and reproduce steps
-in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-12-09.
+in [`docs/reference.md`](docs/reference.md#off-chain-surfaces). Verified 2026-12-09; market catalog
+re-checked 2026-12-30.
 
 | Surface | Host | Role | Access |
 |---|---|---|---|
 | World frontend | `world.xyz` | Full React SPA | open |
-| Market catalog | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | Every market with live bid/ask, volume, open interest, rules, and the on-chain `marketLedger`/`yesMint`/`noMint` | **open, no key** |
+| Market catalog | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | Every market with live bid/ask, volume, open interest, rules, and the on-chain `marketLedger`/`yesMint`/`noMint` | **no key, but needs the header `origin: https://world.xyz`** (`403` without it) |
 | Trade quotes & tx build | `aggregator-api-proxy.world-xyz.workers.dev/order` | Maker RFQ quote + constructed swap tx; carries the platform fee | **web app only** (Cloudflare Turnstile token; empty `404` without it) |
 | World backend | `api.world.xyz` | Not the path the web app uses | **gated** (Cloudflare 403) |
 | Outcome-token metadata | `m.world.xyz/<mint>` | Per-market name/symbol JSON | open per mint (404s once a market closes) |

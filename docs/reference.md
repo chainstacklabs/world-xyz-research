@@ -307,11 +307,12 @@ the count is a chain-derived floor on wallets that have ever traded World. Repro
 
 ## Group account
 
-Verified 2026-12-09. Some markets keep their CASH vault under a **Group** account instead of
-the Market itself: an Anchor account `Group` (discriminator `d1f9d03fb659bafe` =
+Verified 2026-12-09, counts re-checked 2026-12-30. Some markets keep their CASH vault under a
+**Group** account instead of the Market itself: an Anchor account `Group` (discriminator `d1f9d03fb659bafe` =
 `sha256("account:Group")[:8]`) owned by prediCt. A Group lists the pubkeys of its markets,
-grows by 36 bytes per market, and owns one CASH vault shared by all of them. 1,935 of the
-5,155 Market accounts on 2026-12-09 are grouped.
+grows by 36 bytes per market, and owns one CASH vault shared by all of them. 2,132 of the
+5,935 Market accounts on 2026-12-30 are grouped (1,935 of 5,155 on 2026-12-09). All 2,132 are
+long-dated markets, 78% of the 2,750 open ones; no short crypto window is grouped.
 
 `merge` with the 11-account roster fails on a grouped market with `owner does not match`:
 the vault's owner is the Group, not the Market the instruction names. How a Group is
@@ -481,7 +482,7 @@ hold the market catalog, quote prices, and drive resolution.
 
   | Host | Role | Access |
   |---|---|---|
-  | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | full market catalog | **open** |
+  | `markets-api-proxy.world-xyz.workers.dev/api/v1/markets` | full market catalog | no key; `403` without the header `origin: https://world.xyz` |
   | `aggregator-api-proxy.world-xyz.workers.dev/order` | fillable outcome-token quotes + built tx | **web app only** (Turnstile token) |
   | `users-api.world.xyz/api/v1` | per-user data | `404` to an unauthenticated request |
   | `orb.helius.dev` | the app's RPC | third-party |
